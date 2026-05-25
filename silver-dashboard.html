@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Silver DCA Bot — Live Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#080b10;--bg2:#0e1420;--bg3:#141c28;--bg4:#1a2436;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);
+  --text:#dde3ef;--muted:#4a5568;--muted2:#7a8a9e;
+  --green:#00e5a0;--green2:rgba(0,229,160,0.12);
+  --blue:#3d9bff;--blue2:rgba(61,155,255,0.12);
+  --amber:#ffcc44;--amber2:rgba(255,204,68,0.12);
+  --red:#ff4d6a;--red2:rgba(255,77,106,0.12);
+  --silver:#b8c8e0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;font-size:14px;min-height:100vh}
+/* scanline overlay */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px)}
+
+.wrap{max-width:1320px;margin:0 auto;padding:20px 16px}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-ag{width:40px;height:40px;border-radius:12px;
+  background:linear-gradient(135deg,#b8c8e0,#7a8fa8);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Space Mono',monospace;font-size:15px;font-weight:700;color:#080b10;
+  box-shadow:0 0 20px rgba(184,200,224,0.2)}
+.logo-name{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.logo-inst{font-size:11px;color:var(--muted2);font-family:'Space Mono',monospace;margin-top:2px}
+.hdr-right{display:flex;align-items:center;gap:14px}
+.live-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;
+  background:var(--green2);border:1px solid rgba(0,229,160,.25);
+  font-size:11px;font-family:'Space Mono',monospace;color:var(--green)}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--green);
+  animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+#clk{font-family:'Space Mono',monospace;font-size:12px;color:var(--muted2)}
+
+/* METRIC GRIDS */
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px}
+.met{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px 16px;transition:border-color .2s}
+.met:hover{border-color:var(--border2)}
+.ml{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:6px;font-family:'Space Mono',monospace}
+.mv{font-size:21px;font-weight:700;letter-spacing:-.4px}
+.ms{font-size:11px;color:var(--muted2);margin-top:3px;font-family:'Space Mono',monospace}
+.g{color:var(--green)}.b{color:var(--blue)}.a{color:var(--amber)}.r{color:var(--red)}.s{color:var(--silver)}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+.ct{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:14px;font-family:'Space Mono',monospace}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.row32{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:12px}
+.row23{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-bottom:12px}
+
+/* GRID ORDERS VISUAL */
+.grid-vis{position:relative;background:var(--bg3);border-radius:10px;border:1px solid var(--border);height:280px;overflow:hidden;margin-top:4px}
+.grid-vis canvas{width:100%!important;height:100%!important}
+.grid-legend{display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap}
+.gl-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted2);font-family:'Space Mono',monospace}
+.gl-sq{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+/* LIQ GAUGE */
+.liq-wrap{margin:6px 0 14px}
+.liq-track{position:relative;height:12px;border-radius:20px;
+  background:linear-gradient(90deg,var(--red) 0%,var(--amber) 45%,var(--green) 100%);margin-bottom:8px}
+.liq-thumb{position:absolute;top:-4px;width:20px;height:20px;border-radius:50%;
+  background:var(--text);border:2px solid var(--bg);transform:translateX(-50%);
+  transition:left .5s ease;box-shadow:0 0 10px rgba(255,255,255,.25)}
+.liq-lbl{display:flex;justify-content:space-between;font-size:10px;font-family:'Space Mono',monospace;color:var(--muted)}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
+.stat-row:last-child{border-bottom:none}
+
+/* ALLOC */
+.alloc-item{margin-bottom:11px}
+.alloc-hd{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.alloc-hd span:last-child{font-family:'Space Mono',monospace;font-weight:600}
+.alloc-bg{height:5px;background:var(--bg3);border-radius:20px;overflow:hidden}
+.alloc-fill{height:100%;border-radius:20px;transition:width .4s}
+
+/* FLOW */
+.flow{display:flex;align-items:center;gap:0;margin-top:6px}
+.flow-src{background:var(--bg3);border:1px solid var(--border2);border-radius:10px;
+  padding:14px;font-size:12px;font-weight:600;color:var(--silver);
+  flex:1;text-align:center;display:flex;align-items:center;justify-content:center}
+.flow-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px;gap:3px}
+.flow-line{flex:1;width:1px;background:var(--border2)}
+.flow-dests{display:flex;flex-direction:column;gap:5px;flex:2.2}
+.fd{border-radius:8px;padding:7px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center}
+.fd.g{background:var(--green2);border:1px solid rgba(0,229,160,.2);color:var(--green)}
+.fd.b{background:var(--blue2);border:1px solid rgba(61,155,255,.2);color:var(--blue)}
+.fd.a{background:var(--amber2);border:1px solid rgba(255,204,68,.2);color:var(--amber)}
+.fd-pct{font-family:'Space Mono',monospace;font-weight:700;font-size:13px}
+
+/* OPEN LAYERS */
+.lr{display:grid;grid-template-columns:22px 1fr 1fr 1fr 1fr 1fr 70px;gap:6px;
+  padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;
+  font-family:'Space Mono',monospace;align-items:center}
+.lr:last-child{border-bottom:none}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);
+  font-family:'Space Mono',monospace;padding:0 8px 10px;text-align:left;
+  border-bottom:1px solid var(--border);font-weight:400}
+.tbl td{padding:8px 8px;border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:var(--bg3)}
+.badge{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:500;font-family:'Space Mono',monospace;white-space:nowrap}
+.bg{background:var(--green2);color:var(--green);border:1px solid rgba(0,229,160,.2)}
+.bb{background:var(--blue2);color:var(--blue);border:1px solid rgba(61,155,255,.2)}
+.ba{background:var(--amber2);color:var(--amber);border:1px solid rgba(255,204,68,.2)}
+.br{background:var(--red2);color:var(--red);border:1px solid rgba(255,77,106,.2)}
+
+/* LOG */
+.logbox{background:var(--bg3);border-radius:10px;border:1px solid var(--border);
+  padding:12px;font-family:'Space Mono',monospace;font-size:11px;
+  height:150px;overflow-y:auto;line-height:2}
+.logbox::-webkit-scrollbar{width:3px}
+.logbox::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+.lg{color:var(--green)}.lb{color:var(--blue)}.la{color:var(--amber)}.lr2{color:var(--red)}.lm{color:var(--muted2)}
+
+/* CHART */
+.ch{position:relative;width:100%;height:200px}
+.ch2{position:relative;width:100%;height:130px}
+
+/* ANIM */
+.card,.met{animation:up .35s ease both}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.met:nth-child(1){animation-delay:.04s}.met:nth-child(2){animation-delay:.08s}
+.met:nth-child(3){animation-delay:.12s}.met:nth-child(4){animation-delay:.16s}
+
+@media(max-width:900px){.g4,.g5{grid-template-columns:repeat(2,1fr)}.row2,.row32,.row23{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-ag">Ag</div>
+    <div>
+      <div class="logo-name">Silver DCA Bot</div>
+      <div class="logo-inst">XAG-USDT-SWAP · OKX Perpetual · v5</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="live-pill"><span class="pulse"></span>LIVE</div>
+    <div id="clk">--:--:--</div>
+  </div>
+</header>
+
+<!-- METRICS 1 -->
+<div class="g4">
+  <div class="met"><div class="ml">Mark Price</div><div class="mv s" id="mMark">$77.91</div><div class="ms" id="mMarkChg">— USDT</div></div>
+  <div class="met"><div class="ml">Open PnL</div><div class="mv" id="mPnl">—</div><div class="ms" id="mPnlSub">no position</div></div>
+  <div class="met"><div class="ml">Total Profit</div><div class="mv g" id="mTotProfit">$0.0000</div><div class="ms" id="mCyclesSub">0 cycles</div></div>
+  <div class="met"><div class="ml">Saved → Spot</div><div class="mv g" id="mSpot">$0.0000</div><div class="ms">10% each TP</div></div>
+</div>
+
+<!-- METRICS 2 -->
+<div class="g5">
+  <div class="met"><div class="ml">Avg Entry</div><div class="mv" id="mAvg">—</div><div class="ms">DCA average</div></div>
+  <div class="met"><div class="ml">TP Target</div><div class="mv g" id="mTp">—</div><div class="ms">+0.30% above avg</div></div>
+  <div class="met"><div class="ml">Liq Price</div><div class="mv r" id="mLiq">—</div><div class="ms" id="mLiqDist">—</div></div>
+  <div class="met"><div class="ml">Target / Layer</div><div class="mv b" id="mTarget">$1.0000</div><div class="ms">grows with profit</div></div>
+  <div class="met"><div class="ml">Layers</div><div class="mv" id="mLayers">0 / 10</div><div class="ms">DCA depth</div></div>
+</div>
+
+<!-- PRICE CHART + GRID VISUAL -->
+<div class="row32">
+  <div class="card">
+    <div class="ct">Price chart + grid orders</div>
+    <div class="grid-legend">
+      <div class="gl-item"><div class="gl-sq" style="background:var(--silver)"></div>Mark</div>
+      <div class="gl-item"><div class="gl-sq" style="background:var(--amber)"></div>Avg entry</div>
+      <div class="gl-item"><div class="gl-sq" style="background:var(--green)"></div>TP target</div>
+      <div class="gl-item"><div class="gl-sq" style="background:var(--red)"></div>Liquidation</div>
+      <div class="gl-item"><div class="gl-sq" style="background:rgba(61,155,255,.5)"></div>Buy levels</div>
+    </div>
+    <div class="grid-vis"><canvas id="gridChart" role="img" aria-label="Price chart with DCA grid buy levels, TP, and liquidation lines"></canvas></div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <!-- LIQ -->
+    <div class="card">
+      <div class="ct">Liquidation safety</div>
+      <div class="liq-wrap">
+        <div class="liq-track"><div class="liq-thumb" id="liqThumb" style="left:85%"></div></div>
+        <div class="liq-lbl"><span id="liqL">Liq —</span><span id="liqR">Mark —</span></div>
+      </div>
+      <div class="stat-row"><span style="color:var(--muted2)">Distance</span><span class="g" id="liqDist" style="font-family:'Space Mono',monospace;font-weight:600">—</span></div>
+      <div class="stat-row"><span style="color:var(--muted2)">Safety %</span><span id="liqPct" style="font-family:'Space Mono',monospace;font-weight:600">—</span></div>
+      <div class="stat-row"><span style="color:var(--muted2)">MMR</span><span style="font-family:'Space Mono',monospace;color:var(--muted2)">0.50%</span></div>
+    </div>
+
+    <!-- ALLOC -->
+    <div class="card">
+      <div class="ct">Profit allocation</div>
+      <div class="alloc-item">
+        <div class="alloc-hd"><span class="g">Spot savings</span><span class="g">10%</span></div>
+        <div class="alloc-bg"><div class="alloc-fill" style="width:10%;background:var(--green)"></div></div>
+      </div>
+      <div class="alloc-item">
+        <div class="alloc-hd"><span class="b">Order growth</span><span class="b">45%</span></div>
+        <div class="alloc-bg"><div class="alloc-fill" style="width:45%;background:var(--blue)"></div></div>
+      </div>
+      <div class="alloc-item" style="margin-bottom:0">
+        <div class="alloc-hd"><span class="a">Margin boost</span><span class="a">45%</span></div>
+        <div class="alloc-bg"><div class="alloc-fill" style="width:45%;background:var(--amber)"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFIT CHART + FLOW -->
+<div class="row23">
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="card" style="flex:1">
+      <div class="ct">Money flow per TP</div>
+      <div class="flow">
+        <div class="flow-src">Trade<br>Profit</div>
+        <div class="flow-mid"><div class="flow-line"></div><span style="color:var(--muted2);font-size:16px">→</span><div class="flow-line"></div></div>
+        <div class="flow-dests">
+          <div class="fd g"><span>Spot wallet</span><span class="fd-pct">10%</span></div>
+          <div class="fd b"><span>Bigger orders</span><span class="fd-pct">45%</span></div>
+          <div class="fd a"><span>More margin</span><span class="fd-pct">45%</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="ct">Base target / layer compound</div>
+      <div class="ch2"><canvas id="baseChart" role="img" aria-label="Base order target growth over cycles"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ct">Cumulative profit split</div>
+    <div class="grid-legend">
+      <div class="gl-item"><div class="gl-sq" style="background:var(--green)"></div>Spot</div>
+      <div class="gl-item"><div class="gl-sq" style="background:var(--blue)"></div>Reinvested</div>
+      <div class="gl-item"><div class="gl-sq" style="background:var(--amber)"></div>Margin</div>
+    </div>
+    <div class="ch"><canvas id="profitChart" role="img" aria-label="Stacked bar chart of profit allocation per cycle"></canvas></div>
+  </div>
+</div>
+
+<!-- OPEN LAYERS -->
+<div class="card" style="margin-bottom:12px">
+  <div class="ct">Open DCA layers</div>
+  <div style="display:grid;grid-template-columns:22px 1fr 1fr 1fr 1fr 1fr 70px;gap:6px;padding:0 0 8px;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-family:'Space Mono',monospace">
+    <span>#</span><span>Entry</span><span>Qty (ct)</span><span>Value USD</span><span>PnL</span><span>TP dist</span><span>Status</span>
+  </div>
+  <div id="layerList"><div style="font-size:12px;color:var(--muted2);padding:12px 0;font-family:'Space Mono',monospace">No open positions.</div></div>
+</div>
+
+<!-- LOG + TRADE TABLE -->
+<div class="row2">
+  <div class="card">
+    <div class="ct">Bot log</div>
+    <div class="logbox" id="logBox">
+      <div><span class="lg">[SYS]</span> <span class="lm">Silver DCA Bot v5 loaded</span></div>
+      <div><span class="la">[CFG]</span> <span class="lm">Target $1/layer | TP +0.3% | Max 10 layers</span></div>
+      <div><span class="lb">[INF]</span> <span class="lm">Mark: $77.91 | Waiting for first entry...</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ct">Trade history</div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead><tr>
+          <th>Time</th><th>Cycle</th><th>Avg</th><th>TP exit</th>
+          <th>Profit</th><th>Spot+</th><th>Order+</th><th>Liq dist</th>
+        </tr></thead>
+        <tbody id="tradeTbl"><tr><td colspan="8" style="color:var(--muted2);text-align:center;padding:18px">Waiting for first TP fill...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const S={
+  mark:77.91,markPrev:77.91,
+  layers:[],lastBuy:null,
+  avg:0,totalQty:0,tp:0,liq:0,
+  target:1.0,extraMargin:0,
+  totalProfit:0,totalSpot:0,totalReinvest:0,totalMarginAdded:0,
+  cycle:0,history:[],
+};
+const CT_VAL=0.01,MAX_L=10,TP_PCT=0.003,DROP=0.01,MMR=0.005;
+
+// Clock
+setInterval(()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('en-US',{hour12:false})},1000);
+
+// ── Charts ─────────────────────────────────────────────────────────────────
+const gridCtx  = document.getElementById('gridChart').getContext('2d');
+const profCtx  = document.getElementById('profitChart').getContext('2d');
+const baseCtx  = document.getElementById('baseChart').getContext('2d');
+
+const gridChart=new Chart(gridCtx,{
+  type:'line',
+  data:{labels:[],datasets:[
+    {label:'Mark',data:[],borderColor:'#b8c8e0',borderWidth:2,pointRadius:0,tension:.3,fill:false,order:1},
+    {label:'Avg', data:[],borderColor:'#ffcc44',borderWidth:1.5,pointRadius:0,borderDash:[5,3],tension:0,fill:false,order:2},
+    {label:'TP',  data:[],borderColor:'#00e5a0',borderWidth:1.5,pointRadius:0,borderDash:[4,3],tension:0,fill:false,order:3},
+    {label:'Liq', data:[],borderColor:'#ff4d6a',borderWidth:1.5,pointRadius:0,borderDash:[3,3],tension:0,fill:false,order:4},
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,animation:{duration:0},
+    plugins:{legend:{display:false},
+      annotation:{annotations:{}}},
+    scales:{
+      x:{display:false},
+      y:{ticks:{color:'#4a5568',font:{family:'Space Mono',size:10},callback:v=>'$'+v.toFixed(2)},
+        grid:{color:'rgba(255,255,255,.04)'},
+        border:{color:'rgba(255,255,255,.06)'}}
+    }}
+});
+
+const profChart=new Chart(profCtx,{
+  type:'bar',
+  data:{labels:[],datasets:[
+    {label:'Spot',data:[],backgroundColor:'#00e5a0',borderRadius:3},
+    {label:'Order',data:[],backgroundColor:'#3d9bff',borderRadius:3},
+    {label:'Margin',data:[],backgroundColor:'#ffcc44',borderRadius:3},
+  ]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{stacked:true,ticks:{color:'#4a5568',font:{family:'Space Mono',size:9}},grid:{color:'rgba(255,255,255,.04)'}},
+      y:{stacked:true,ticks:{color:'#4a5568',font:{family:'Space Mono',size:9},callback:v=>'$'+v.toFixed(4)},grid:{color:'rgba(255,255,255,.04)'}}
+    }}
+});
+
+const baseChart=new Chart(baseCtx,{
+  type:'line',
+  data:{labels:[],datasets:[{label:'Target',data:[],borderColor:'#3d9bff',
+    backgroundColor:'rgba(61,155,255,.08)',fill:true,tension:.4,pointRadius:3,borderWidth:1.5,pointBackgroundColor:'#3d9bff'}]},
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{ticks:{color:'#4a5568',font:{family:'Space Mono',size:9}},grid:{color:'rgba(255,255,255,.04)'}},
+      y:{ticks:{color:'#4a5568',font:{family:'Space Mono',size:9},callback:v=>'$'+v.toFixed(4)},grid:{color:'rgba(255,255,255,.04)'}}
+    }}
+});
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+const el=id=>document.getElementById(id);
+const f=(n,d=4)=>'$'+n.toFixed(d);
+const fm=(n,d=4)=>(n>=0?'+':'')+n.toFixed(d);
+
+function addLog(tag,cls,msg){
+  const lb=el('logBox'),d=document.createElement('div');
+  d.innerHTML=`<span class="l${cls}">[${tag}]</span> <span class="lm">${msg}</span>`;
+  lb.appendChild(d);
+  if(lb.children.length>120)lb.removeChild(lb.children[0]);
+  lb.scrollTop=lb.scrollHeight;
+}
+
+function calcQty(price,target){
+  const oneCt=CT_VAL*price;
+  return Math.max(1,Math.floor(target/oneCt));
+}
+
+function calcAvg(){
+  if(!S.layers.length){S.avg=S.totalQty=S.tp=0;return;}
+  const cost=S.layers.reduce((s,l)=>s+l.price*l.qty,0);
+  const qty =S.layers.reduce((s,l)=>s+l.qty,0);
+  S.avg=cost/qty; S.totalQty=qty; S.tp=parseFloat((S.avg*(1+TP_PCT)).toFixed(4));
+}
+
+function calcLiq(){
+  if(!S.layers.length){S.liq=0;return;}
+  const totalMgn=S.target*S.layers.length+S.extraMargin;
+  const notional=S.avg*S.totalQty*CT_VAL;
+  const maint=MMR*notional;
+  S.liq=Math.max(S.avg-(totalMgn-maint)/(S.totalQty*CT_VAL),0);
+}
+
+function updateMetrics(){
+  el('mMark').textContent=f(S.mark,4);
+  const chg=S.mark-S.markPrev;
+  el('mMarkChg').textContent=(chg>=0?'+':'')+chg.toFixed(4)+' USDT';
+  el('mMarkChg').style.color=chg>=0?'var(--green)':'var(--red)';
+
+  if(S.layers.length){
+    const pnl=S.layers.reduce((s,l)=>(S.mark-l.price)*l.qty*CT_VAL+s,0);
+    el('mPnl').textContent=(pnl>=0?'+':'')+Math.abs(pnl).toFixed(4)+' USDT';
+    el('mPnl').className='mv '+(pnl>=0?'g':'r');
+    el('mPnlSub').textContent=S.layers.length+' layer'+(S.layers.length>1?'s':'')+' open';
+  }else{el('mPnl').textContent='—';el('mPnl').className='mv';el('mPnlSub').textContent='no position';}
+
+  el('mTotProfit').textContent=f(S.totalProfit);
+  el('mCyclesSub').textContent=S.cycle+' cycle'+(S.cycle!==1?'s':'');
+  el('mSpot').textContent=f(S.totalSpot);
+  el('mAvg').textContent=S.layers.length?f(S.avg,4):'—';
+  el('mTp').textContent=S.tp?f(S.tp,4):'—';
+  el('mTarget').textContent=f(S.target);
+  el('mLayers').textContent=S.layers.length+' / '+MAX_L;
+
+  if(S.liq>0){
+    el('mLiq').textContent=f(S.liq,4);
+    const dist=S.mark-S.liq, pct=dist/S.mark*100;
+    el('mLiqDist').textContent='-'+f(dist,3)+' ('+pct.toFixed(1)+'%)';
+    el('mLiqDist').style.color=pct>10?'var(--green)':pct>5?'var(--amber)':'var(--red)';
+    // gauge
+    const range=S.mark*0.25,lo=S.mark-range;
+    const pBar=Math.min(Math.max((S.liq-lo)/range*100,3),92);
+    el('liqThumb').style.left=pBar+'%';
+    el('liqL').textContent='Liq '+f(S.liq,3);
+    el('liqR').textContent='Mark '+f(S.mark,3);
+    el('liqDist').textContent='-'+f(dist,3);
+    el('liqDist').style.color=pct>10?'var(--green)':pct>5?'var(--amber)':'var(--red)';
+    el('liqPct').textContent=pct.toFixed(2)+'% safe';
+    el('liqPct').style.color=pct>10?'var(--green)':pct>5?'var(--amber)':'var(--red)';
+  }else{
+    el('mLiq').textContent='—';el('mLiqDist').textContent='no position';
+    el('liqDist').textContent='—';el('liqPct').textContent='—';
+  }
+}
+
+function renderLayers(){
+  const ll=el('layerList');
+  if(!S.layers.length){
+    ll.innerHTML='<div style="font-size:12px;color:var(--muted2);padding:12px 0;font-family:\'Space Mono\',monospace">No open positions.</div>';
+    return;
+  }
+  ll.innerHTML='';
+  S.layers.forEach((l,i)=>{
+    const pnl=(S.mark-l.price)*l.qty*CT_VAL;
+    const val=l.qty*CT_VAL*l.price;
+    const tpDist=S.tp?S.tp-S.mark:0;
+    const d=document.createElement('div');
+    d.className='lr';
+    d.innerHTML=`<span style="color:var(--muted)">${i+1}</span>
+      <span>${f(l.price,4)}</span>
+      <span>${l.qty}</span>
+      <span>${f(val,4)}</span>
+      <span style="color:${pnl>=0?'var(--green)':'var(--red)'}">${fm(pnl,4)}</span>
+      <span style="color:var(--amber)">+${f(tpDist,4)}</span>
+      <span><span class="badge bg">OPEN</span></span>`;
+    ll.appendChild(d);
+  });
+}
+
+function updateGridChart(){
+  const lbl=S.history.length.toString();
+  gridChart.data.labels.push(lbl);
+  gridChart.data.datasets[0].data.push(parseFloat(S.mark.toFixed(4)));
+  gridChart.data.datasets[1].data.push(S.avg>0?parseFloat(S.avg.toFixed(4)):null);
+  gridChart.data.datasets[2].data.push(S.tp>0?parseFloat(S.tp.toFixed(4)):null);
+  gridChart.data.datasets[3].data.push(S.liq>0?parseFloat(S.liq.toFixed(4)):null);
+  if(gridChart.data.labels.length>80){
+    gridChart.data.labels.shift();
+    gridChart.data.datasets.forEach(d=>d.data.shift());
+  }
+  gridChart.update();
+}
+
+function handleTpFill(){
+  S.cycle++;
+  const gross=(S.tp-S.avg)*S.totalQty*CT_VAL;
+  const toSpot=gross*.10,toOrd=gross*.45,toMgn=gross*.45;
+  S.totalProfit+=gross;S.totalSpot+=toSpot;S.totalReinvest+=toOrd;S.totalMarginAdded+=toMgn;
+  S.target+=toOrd/MAX_L;S.extraMargin+=toMgn;
+
+  addLog('TP','g',`Cycle #${S.cycle} | profit +${gross.toFixed(6)} USDT`);
+  addLog('SPOT','g',`→ spot +${toSpot.toFixed(6)} USDT | total ${f(S.totalSpot)}`);
+  addLog('ORD+','b',`→ target/layer now ${f(S.target)}`);
+  addLog('MGN+','a',`→ extra margin +${toMgn.toFixed(6)} USDT`);
+
+  profChart.data.labels.push('C'+S.cycle);
+  profChart.data.datasets[0].data.push(parseFloat(toSpot.toFixed(6)));
+  profChart.data.datasets[1].data.push(parseFloat(toOrd.toFixed(6)));
+  profChart.data.datasets[2].data.push(parseFloat(toMgn.toFixed(6)));
+  profChart.update();
+
+  baseChart.data.labels.push('C'+S.cycle);
+  baseChart.data.datasets[0].data.push(parseFloat(S.target.toFixed(5)));
+  baseChart.update();
+
+  // trade table
+  const now=new Date().toLocaleTimeString('en-US',{hour12:false});
+  const tbody=el('tradeTbl');
+  if(tbody.children[0]?.children.length===1)tbody.innerHTML='';
+  const tr=document.createElement('tr');
+  const liqDist=S.liq>0?S.mark-S.liq:0;
+  tr.innerHTML=`<td style="color:var(--muted2)">${now}</td>
+    <td><span class="badge bb">C#${S.cycle}</span></td>
+    <td>${f(S.avg,4)}</td><td>${f(S.tp,4)}</td>
+    <td class="g">+${f(gross,6)}</td>
+    <td class="g">+${f(toSpot,6)}</td>
+    <td class="b">+${f(toOrd,6)}</td>
+    <td style="color:${liqDist/S.mark*100>10?'var(--green)':'var(--amber)'}">${f(liqDist,3)}</td>`;
+  tbody.prepend(tr);
+
+  S.layers=[];S.avg=0;S.totalQty=0;S.tp=0;S.liq=0;S.lastBuy=null;
+}
+
+// ── Sim tick ───────────────────────────────────────────────────────────────
+function tick(){
+  S.markPrev=S.mark;
+  const drift=(Math.random()-.502)*.014;
+  S.mark=parseFloat(Math.max(70,Math.min(85,S.mark+drift)).toFixed(4));
+  S.history.push(S.mark);
+
+  if((S.lastBuy===null||S.mark<=S.lastBuy-DROP)&&S.layers.length<MAX_L){
+    const qty=calcQty(S.mark,S.target);
+    S.layers.push({price:S.mark,qty});
+    S.lastBuy=parseFloat(S.mark.toFixed(2));
+    calcAvg();calcLiq();
+    addLog('BUY','b',`${qty}ct @ ${f(S.mark,4)} (~${f(qty*CT_VAL*S.mark,4)}) | TP→${f(S.tp,4)}`);
+  }else if(S.layers.length){calcAvg();calcLiq();}
+
+  if(S.tp>0&&S.mark>=S.tp&&S.layers.length)handleTpFill();
+
+  updateMetrics();
+  renderLayers();
+  updateGridChart();
+}
+
+// warm up
+for(let i=0;i<25;i++){S.mark=parseFloat((77.91+(Math.random()-.5)*.15).toFixed(4));S.history.push(S.mark);}
+S.mark=77.91;
+tick();
+setInterval(tick,1800);
+</script>
+</body>
+</html>
